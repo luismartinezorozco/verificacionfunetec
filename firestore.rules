@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// Reglas de la base NUEVA (proyecto generadorverificaciondiplomas).
+// La consulta pública no lee Firestore: pasa por /api/verificar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Es administrador quien tenga un documento administradores/{su UID}.
+    // Ese documento solo se crea desde la consola de Firebase.
+    function esAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/administradores/$(request.auth.uid));
+    }
+
+    match /certificados/{docId} {
+      allow read, write: if esAdmin();
+    }
+
+    match /configuracion/{docId} {
+      allow read, write: if esAdmin();
+    }
+
+    // Cada usuario solo puede comprobar si él mismo es administrador.
+    match /administradores/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // Todo lo que no aparece arriba queda denegado.
+  }
+}
