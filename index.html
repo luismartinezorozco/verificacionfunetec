@@ -6,16 +6,16 @@
     <title>FUNETEC | Sistema Administrativo</title>
     <link rel="icon" href="https://image2url.com/r2/default/images/1792703310490-f358e5ee-bab1-4d8c-b63d-17dc37abd416.png" type="image/png">
     
+    <!-- Librerías guardadas en /vendor: no se ejecuta código de servidores externos salvo Firebase -->
     <!-- Librerías para Generación de PDF y Excel Masivo -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="/vendor/xlsx-0.20.3.full.min.js"></script>
+    <script src="/vendor/html2canvas-1.4.1.min.js"></script>
+    <script src="/vendor/jspdf-4.2.1.umd.min.js"></script>
+    <script src="/vendor/jszip-3.10.2.min.js"></script>
+    <script src="/vendor/FileSaver-2.0.5.min.js"></script>
     
-    <!-- Respaldo de Tailwind CSS estático + CDN dinámico -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind base; las clases que usa esta página están compiladas en /vendor/estilos.css -->
+    <link rel="stylesheet" href="/vendor/tailwind-2.2.19.min.css" />
 
     <!-- Estilos Nativos Completos -->
     <style>
@@ -333,6 +333,8 @@
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
     </style>
+    <!-- Debe ir después de los estilos de arriba. Si agregas clases nuevas de Tailwind, regenéralo (ver vendor/LEEME.md) -->
+    <link rel="stylesheet" href="/vendor/estilos.css" />
 </head>
 <body class="bg-gray-100 font-sans text-gray-900 overflow-hidden">
     
@@ -888,7 +890,7 @@
     <!-- Integración FIREBASE -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInWithEmailAndPassword, signOut, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { initializeAuth, signInWithEmailAndPassword, signOut, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, doc, setDoc, getDocs, deleteDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const timeoutPromise = (ms, promise) => {
@@ -919,7 +921,7 @@
 
         // Inicializar Instancias
         const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
+        const auth = initializeAuth(app, { persistence: browserSessionPersistence });
         const db = getFirestore(app);
 
         const WATERMARK_URL_RAW = "https://cdn.phototourl.com/member/2026-10-20-ef41212c-c4c5-4f30-ac55-f7f9037b56ef.png";
@@ -1486,6 +1488,10 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ documento: idToSearch })
                 }));
+                if (respuesta.status === 429) {
+                    container.innerHTML = `<p class="text-center text-red-500 text-sm py-4">Demasiadas consultas. Espera un minuto e intenta de nuevo.</p>`;
+                    return;
+                }
                 const datos = await respuesta.json().catch(() => ({}));
                 if (!respuesta.ok) {
                     container.innerHTML = `<p class="text-center text-red-500 text-sm py-4">${esc(datos.error || 'No se pudo completar la consulta.')}</p>`;
@@ -1660,7 +1666,6 @@
             errorEl.classList.add('hidden');
             btn.disabled = true;
             try {
-                await setPersistence(auth, browserSessionPersistence);
                 const { user } = await signInWithEmailAndPassword(auth, document.getElementById('loginUser').value.trim(), passEl.value);
                 if (!await abrirPanelSiEsAdmin(user)) {
                     await signOut(auth);
